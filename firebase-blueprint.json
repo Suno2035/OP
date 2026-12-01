@@ -1,0 +1,404 @@
+{
+  "entities": {
+    "BoardConfig": {
+      "title": "BoardConfig",
+      "description": "Public coffee shop TV board settings, branding, seasonal theme, schedule, and QR configuration.",
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["spring", "autumn", "halloween", "classic"]
+        },
+        "darkScreen": {
+          "type": "boolean"
+        },
+        "autoSlideSeconds": {
+          "type": "number"
+        },
+        "autoRotateSpotlight": {
+          "type": "boolean"
+        },
+        "smartScheduleEnabled": {
+          "type": "boolean"
+        },
+        "eveningStartHour": {
+          "type": "number"
+        },
+        "eveningDiscountPercent": {
+          "type": "number"
+        },
+        "qrPreset": {
+          "type": "string",
+          "enum": ["kbzhu", "wifi", "tips", "hidden"]
+        },
+        "qrValue": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "qrSubtitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "comboTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "comboDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "comboHours": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "comboPrice": {
+          "type": "number"
+        },
+        "comboRegularPrice": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardId",
+        "brandName",
+        "seasonId",
+        "darkScreen",
+        "autoSlideSeconds",
+        "autoRotateSpotlight",
+        "smartScheduleEnabled",
+        "eveningStartHour",
+        "eveningDiscountPercent",
+        "qrPreset",
+        "comboTitle",
+        "comboPrice",
+        "updatedAt"
+      ]
+    },
+    "MenuItemDoc": {
+      "title": "MenuItemDoc",
+      "description": "A drink or pastry item displayed on a coffee shop TV menu board.",
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["spring", "autumn", "halloween", "classic"]
+        },
+        "section": {
+          "type": "string",
+          "enum": ["classics", "signatures", "filter_tea", "pastry"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "singleSize": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "price250": {
+          "type": "number"
+        },
+        "price350": {
+          "type": "number"
+        },
+        "singlePrice": {
+          "type": "number"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "spotlight": {
+          "type": "boolean"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "techCard": {
+          "type": "object",
+          "description": "Recipe and preparation tech card shown on the coffee machine tablet."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardId",
+        "seasonId",
+        "section",
+        "name",
+        "available",
+        "sortOrder",
+        "updatedAt"
+      ]
+    },
+    "SeasonConfigDoc": {
+      "title": "SeasonConfigDoc",
+      "description": "Customizable per-season visual hero, section headers, addons, house beans, and combo settings.",
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["spring", "autumn", "halloween", "classic"]
+        },
+        "menuNavLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "visualNavLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "spotlightBadge": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "footerSeasonLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "heroImage": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "heroTag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "heroTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "sectionTitles": {
+          "type": "object"
+        },
+        "sectionUnits": {
+          "type": "object"
+        },
+        "addonsTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "addons": {
+          "type": "array"
+        },
+        "espressoBeans": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "filterLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "filterBeans": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "comboBadge": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "comboTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "comboDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "comboHours": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "comboPrice": {
+          "type": "number"
+        },
+        "comboRegularPrice": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardId",
+        "seasonId",
+        "menuNavLabel",
+        "visualNavLabel",
+        "heroTitle",
+        "sectionTitles",
+        "sectionUnits",
+        "addonsTitle",
+        "addons",
+        "espressoBeans",
+        "filterLabel",
+        "filterBeans",
+        "comboTitle",
+        "comboPrice",
+        "updatedAt"
+      ]
+    },
+    "BaristaOrder": {
+      "title": "BaristaOrder",
+      "description": "Active order ticket shown on the TV pickup display and coffee machine station tablet.",
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "guestLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["preparing", "ready"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of ordered items and variants sent to the coffee machine tablet."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardId",
+        "orderNumber",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized employee Google account with scoped shift/menu permissions.",
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["barista", "manager"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardId",
+        "email",
+        "displayName",
+        "role",
+        "active",
+        "addedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/BoardConfig" },
+      "description": "Public TV menu board configuration document."
+    },
+    "/boards/{boardId}/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/SeasonConfigDoc" },
+      "description": "Customizable per-season visual hero, titles, addons, beans, and combo overrides."
+    },
+    "/boards/{boardId}/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItemDoc" },
+      "description": "Season-scoped drinks and pastries for the TV menu board."
+    },
+    "/boards/{boardId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/BaristaOrder" },
+      "description": "Active order queue tickets displayed on the TV pickup bar and coffee machine station."
+    },
+    "/boards/{boardId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Private staff RBAC registry keyed by SHA-256 hash of lowercase email."
+    }
+  }
+}

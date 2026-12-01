@@ -1,0 +1,6 @@
+{
+  "name": "Кромка — Меню кофейни",
+  "description": "Современное экранное и интерактивное меню спешелти-кофейни «Кромка»: авторский кофе, фильтр, матча и свежая выпечка.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

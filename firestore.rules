@@ -1,0 +1,406 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function hasVerifiedEmail() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() >= 3 &&
+        request.auth.token.email.size() <= 120;
+    }
+
+    function isBootstrappedOwner() {
+      return hasVerifiedEmail() && request.auth.token.email.lower() == 'sui312213@gmail.com';
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function currentStaffDocId() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+    }
+
+    function isActiveStaff(boardId, allowedRoles) {
+      return hasVerifiedEmail() &&
+        exists(/databases/$(database)/documents/boards/$(boardId)/staff/$(currentStaffDocId())) &&
+        get(/databases/$(database)/documents/boards/$(boardId)/staff/$(currentStaffDocId())).data.boardId == boardId &&
+        get(/databases/$(database)/documents/boards/$(boardId)/staff/$(currentStaffDocId())).data.active == true &&
+        get(/databases/$(database)/documents/boards/$(boardId)/staff/$(currentStaffDocId())).data.role in allowedRoles;
+    }
+
+    function isManagerOrOwner(boardId) {
+      return isOwner() || isActiveStaff(boardId, ['manager']);
+    }
+
+    function isShiftStaffOrOwner(boardId) {
+      return isOwner() || isActiveStaff(boardId, ['manager', 'barista']);
+    }
+
+    function isValidSeason(s) {
+      return s is string && s in ['spring', 'autumn', 'halloween', 'classic'];
+    }
+
+    function isValidSection(sec) {
+      return sec is string && sec in ['classics', 'signatures', 'filter_tea', 'pastry'];
+    }
+
+    function isValidQrPreset(p) {
+      return p is string && p in ['kbzhu', 'wifi', 'tips', 'hidden'];
+    }
+
+    function isSafeQrValue(val) {
+      return val is string &&
+        val.size() <= 250 &&
+        !val.lower().matches('^[\\s]*(javascript|data|vbscript):.*');
+    }
+
+    function isSafeImagePath(val) {
+      return val is string && (
+        val == '' ||
+        (val.size() <= 500 && val.matches('^(/src/assets/|https://).*')) ||
+        (val.size() <= 350000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidBoardConfig(data, boardId) {
+      return data.keys().hasAll([
+          'boardId', 'brandName', 'seasonId', 'darkScreen', 'autoSlideSeconds',
+          'autoRotateSpotlight', 'smartScheduleEnabled', 'eveningStartHour',
+          'eveningDiscountPercent', 'qrPreset', 'comboTitle', 'comboPrice', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'boardId', 'brandName', 'tagline', 'seasonId', 'darkScreen', 'autoSlideSeconds',
+          'autoRotateSpotlight', 'smartScheduleEnabled', 'eveningStartHour',
+          'eveningDiscountPercent', 'qrPreset', 'qrValue', 'qrSubtitle',
+          'comboTitle', 'comboDescription', 'comboHours', 'comboPrice', 'comboRegularPrice',
+          'updatedAt'
+        ]) &&
+        data.boardId == boardId &&
+        isValidId(data.boardId) &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 100)) &&
+        isValidSeason(data.seasonId) &&
+        data.darkScreen is bool &&
+        data.autoSlideSeconds is number && data.autoSlideSeconds >= 0 && data.autoSlideSeconds <= 120 &&
+        data.autoRotateSpotlight is bool &&
+        data.smartScheduleEnabled is bool &&
+        data.eveningStartHour is number && data.eveningStartHour >= 12 && data.eveningStartHour <= 23 &&
+        data.eveningDiscountPercent is number && data.eveningDiscountPercent >= 0 && data.eveningDiscountPercent <= 90 &&
+        isValidQrPreset(data.qrPreset) &&
+        (!('qrValue' in data) || isSafeQrValue(data.qrValue)) &&
+        (!('qrSubtitle' in data) || (data.qrSubtitle is string && data.qrSubtitle.size() <= 140)) &&
+        data.comboTitle is string && data.comboTitle.size() <= 100 &&
+        (!('comboDescription' in data) || (data.comboDescription is string && data.comboDescription.size() <= 220)) &&
+        (!('comboHours' in data) || (data.comboHours is string && data.comboHours.size() <= 60)) &&
+        data.comboPrice is number && data.comboPrice >= 0 && data.comboPrice <= 50000 &&
+        (!('comboRegularPrice' in data) || (data.comboRegularPrice is number && data.comboRegularPrice >= 0 && data.comboRegularPrice <= 50000)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidTechCard(tc) {
+      return tc is map &&
+        tc.keys().hasOnly(['cupSize', 'espresso', 'milk', 'syrup', 'steps']) &&
+        (!('cupSize' in tc) || (tc.cupSize is string && tc.cupSize.size() <= 40)) &&
+        (!('espresso' in tc) || (tc.espresso is string && tc.espresso.size() <= 80)) &&
+        (!('milk' in tc) || (tc.milk is string && tc.milk.size() <= 80)) &&
+        (!('syrup' in tc) || (tc.syrup is string && tc.syrup.size() <= 100)) &&
+        (!('steps' in tc) || (tc.steps is string && tc.steps.size() <= 400));
+    }
+
+    function isValidMenuItem(data, boardId) {
+      return data.keys().hasAll([
+          'boardId', 'seasonId', 'section', 'name', 'available', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'boardId', 'seasonId', 'section', 'name', 'note', 'singleSize',
+          'price250', 'price350', 'singlePrice', 'image', 'spotlight',
+          'tags', 'available', 'sortOrder', 'techCard', 'updatedAt'
+        ]) &&
+        data.boardId == boardId &&
+        isValidId(data.boardId) &&
+        isValidSeason(data.seasonId) &&
+        isValidSection(data.section) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+        (!('singleSize' in data) || (data.singleSize is string && data.singleSize.size() <= 32)) &&
+        (!('price250' in data) || (data.price250 is number && data.price250 >= 0 && data.price250 <= 50000)) &&
+        (!('price350' in data) || (data.price350 is number && data.price350 >= 0 && data.price350 <= 50000)) &&
+        (!('singlePrice' in data) || (data.singlePrice is number && data.singlePrice >= 0 && data.singlePrice <= 50000)) &&
+        (!('image' in data) || isSafeImagePath(data.image)) &&
+        (!('spotlight' in data) || data.spotlight is bool) &&
+        (!('tags' in data) || (
+          data.tags is list &&
+          data.tags.size() <= 4 &&
+          (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32))
+        )) &&
+        (!('techCard' in data) || isValidTechCard(data.techCard)) &&
+        data.available is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOrderLine(line) {
+      return line is map &&
+        line.keys().hasAll(['itemId', 'name', 'qty']) &&
+        line.keys().hasOnly(['itemId', 'name', 'variant', 'qty', 'mods']) &&
+        line.itemId is string && line.itemId.size() >= 1 && line.itemId.size() <= 100 &&
+        line.name is string && line.name.size() >= 1 && line.name.size() <= 80 &&
+        (!('variant' in line) || (line.variant is string && line.variant.size() <= 32)) &&
+        line.qty is number && line.qty >= 1 && line.qty <= 20 &&
+        (!('mods' in line) || (line.mods is string && line.mods.size() <= 100));
+    }
+
+    function isValidOrder(data, boardId) {
+      return data.keys().hasAll(['boardId', 'orderNumber', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['boardId', 'orderNumber', 'guestLabel', 'status', 'items', 'createdAt', 'updatedAt']) &&
+        data.boardId == boardId &&
+        isValidId(data.boardId) &&
+        data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 16 &&
+        (!('guestLabel' in data) || (data.guestLabel is string && data.guestLabel.size() <= 40)) &&
+        data.status is string && data.status in ['preparing', 'ready'] &&
+        (!('items' in data) || (
+          data.items is list &&
+          data.items.size() <= 12 &&
+          (data.items.size() == 0 || isValidOrderLine(data.items[0]))
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSectionStrings(m, maxLen) {
+      return m is map &&
+        m.keys().hasAll(['classics', 'signatures', 'filter_tea', 'pastry']) &&
+        m.keys().hasOnly(['classics', 'signatures', 'filter_tea', 'pastry']) &&
+        m.classics is string && m.classics.size() <= maxLen &&
+        m.signatures is string && m.signatures.size() <= maxLen &&
+        m.filter_tea is string && m.filter_tea.size() <= maxLen &&
+        m.pastry is string && m.pastry.size() <= maxLen;
+    }
+
+    function isValidAddonItem(a) {
+      return a is map &&
+        a.keys().hasAll(['id', 'name', 'priceText']) &&
+        a.keys().hasOnly(['id', 'name', 'priceText']) &&
+        a.id is string && a.id.size() >= 1 && a.id.size() <= 40 &&
+        a.name is string && a.name.size() >= 1 && a.name.size() <= 80 &&
+        a.priceText is string && a.priceText.size() <= 30;
+    }
+
+    function isValidSeasonConfigDoc(data, boardId, seasonId) {
+      return data.keys().hasAll([
+          'boardId', 'seasonId', 'menuNavLabel', 'visualNavLabel', 'heroTitle',
+          'sectionTitles', 'sectionUnits', 'addonsTitle', 'addons',
+          'espressoBeans', 'filterLabel', 'filterBeans', 'comboTitle', 'comboPrice', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'boardId', 'seasonId', 'menuNavLabel', 'visualNavLabel', 'spotlightBadge',
+          'footerSeasonLabel', 'heroImage', 'heroTag', 'heroTitle', 'heroSubtitle',
+          'sectionTitles', 'sectionUnits', 'addonsTitle', 'addons',
+          'espressoBeans', 'filterLabel', 'filterBeans',
+          'comboBadge', 'comboTitle', 'comboDescription', 'comboHours',
+          'comboPrice', 'comboRegularPrice', 'updatedAt'
+        ]) &&
+        data.boardId == boardId &&
+        data.seasonId == seasonId &&
+        isValidId(data.boardId) &&
+        isValidSeason(data.seasonId) &&
+        data.menuNavLabel is string && data.menuNavLabel.size() >= 1 && data.menuNavLabel.size() <= 50 &&
+        data.visualNavLabel is string && data.visualNavLabel.size() >= 1 && data.visualNavLabel.size() <= 50 &&
+        (!('spotlightBadge' in data) || (data.spotlightBadge is string && data.spotlightBadge.size() <= 60)) &&
+        (!('footerSeasonLabel' in data) || (data.footerSeasonLabel is string && data.footerSeasonLabel.size() <= 80)) &&
+        (!('heroImage' in data) || isSafeImagePath(data.heroImage)) &&
+        (!('heroTag' in data) || (data.heroTag is string && data.heroTag.size() <= 80)) &&
+        data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 120 &&
+        (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 220)) &&
+        isValidSectionStrings(data.sectionTitles, 60) &&
+        isValidSectionStrings(data.sectionUnits, 40) &&
+        data.addonsTitle is string && data.addonsTitle.size() <= 80 &&
+        data.addons is list && data.addons.size() <= 10 &&
+        (data.addons.size() == 0 || isValidAddonItem(data.addons[0])) &&
+        data.espressoBeans is string && data.espressoBeans.size() <= 140 &&
+        data.filterLabel is string && data.filterLabel.size() <= 50 &&
+        data.filterBeans is string && data.filterBeans.size() <= 140 &&
+        (!('comboBadge' in data) || (data.comboBadge is string && data.comboBadge.size() <= 60)) &&
+        data.comboTitle is string && data.comboTitle.size() <= 100 &&
+        (!('comboDescription' in data) || (data.comboDescription is string && data.comboDescription.size() <= 220)) &&
+        (!('comboHours' in data) || (data.comboHours is string && data.comboHours.size() <= 60)) &&
+        data.comboPrice is number && data.comboPrice >= 0 && data.comboPrice <= 50000 &&
+        (!('comboRegularPrice' in data) || (data.comboRegularPrice is number && data.comboRegularPrice >= 0 && data.comboRegularPrice <= 50000)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStaffMember(data, boardId, staffId) {
+      return data.keys().hasAll([
+          'boardId', 'email', 'displayName', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'boardId', 'email', 'displayName', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.boardId == boardId &&
+        isValidId(data.boardId) &&
+        isValidId(staffId) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 120 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        hashing.sha256(data.email.lower()).toHexString().lower() == staffId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.role is string && data.role in ['barista', 'manager'] &&
+        data.active is bool &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin registry (read-only from client)
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && (request.auth.uid == userId || isBootstrappedOwner());
+      allow list, write: if false;
+    }
+
+    // Coffee shop TV Board document (public display read, owner/manager write)
+    match /boards/{boardId} {
+      allow get: if isValidId(boardId);
+      allow list: if false;
+      allow create: if isOwner() && isValidId(boardId) && isValidBoardConfig(incoming(), boardId);
+      allow update: if isManagerOrOwner(boardId) &&
+        isValidId(boardId) &&
+        isValidBoardConfig(incoming(), boardId) &&
+        incoming().boardId == existing().boardId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'tagline', 'seasonId', 'darkScreen', 'autoSlideSeconds',
+          'autoRotateSpotlight', 'smartScheduleEnabled', 'eveningStartHour',
+          'eveningDiscountPercent', 'qrPreset', 'qrValue', 'qrSubtitle',
+          'comboTitle', 'comboDescription', 'comboHours', 'comboPrice',
+          'comboRegularPrice', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /seasons/{seasonId} {
+        allow get: if isValidId(boardId) && isValidSeason(seasonId);
+        allow list: if isValidId(boardId) && resource.data.boardId == boardId;
+        allow create: if isManagerOrOwner(boardId) &&
+          isValidId(boardId) &&
+          isValidSeason(seasonId) &&
+          isValidSeasonConfigDoc(incoming(), boardId, seasonId) &&
+          exists(/databases/$(database)/documents/boards/$(boardId));
+        allow update: if isManagerOrOwner(boardId) &&
+          isValidId(boardId) &&
+          isValidSeason(seasonId) &&
+          isValidSeasonConfigDoc(incoming(), boardId, seasonId) &&
+          incoming().boardId == existing().boardId &&
+          incoming().seasonId == existing().seasonId;
+        allow delete: if isManagerOrOwner(boardId) && isValidId(boardId) && isValidSeason(seasonId);
+      }
+
+      match /menuItems/{itemId} {
+        allow get: if isValidId(boardId) && isValidId(itemId);
+        allow list: if isValidId(boardId) && resource.data.boardId == boardId;
+        allow create: if isManagerOrOwner(boardId) &&
+          isValidId(boardId) &&
+          isValidId(itemId) &&
+          isValidMenuItem(incoming(), boardId) &&
+          exists(/databases/$(database)/documents/boards/$(boardId));
+        allow update: if isValidId(boardId) &&
+          isValidId(itemId) &&
+          isValidMenuItem(incoming(), boardId) &&
+          incoming().boardId == existing().boardId &&
+          (
+            (isManagerOrOwner(boardId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'seasonId', 'section', 'name', 'note', 'singleSize',
+              'price250', 'price350', 'singlePrice', 'image', 'spotlight',
+              'tags', 'available', 'sortOrder', 'techCard', 'updatedAt'
+            ])) ||
+            (isActiveStaff(boardId, ['barista']) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'available', 'updatedAt'
+            ]))
+          );
+        allow delete: if isManagerOrOwner(boardId) && isValidId(boardId) && isValidId(itemId);
+      }
+
+      match /orders/{orderId} {
+        allow get: if isValidId(boardId) && isValidId(orderId);
+        allow list: if isValidId(boardId) && resource.data.boardId == boardId;
+        allow create: if isShiftStaffOrOwner(boardId) &&
+          isValidId(boardId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming(), boardId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/boards/$(boardId));
+        allow update: if isShiftStaffOrOwner(boardId) &&
+          isValidId(boardId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming(), boardId) &&
+          incoming().boardId == existing().boardId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderNumber', 'guestLabel', 'status', 'items', 'updatedAt'
+          ]);
+        allow delete: if isShiftStaffOrOwner(boardId) && isValidId(boardId) && isValidId(orderId);
+      }
+
+      // Private Staff RBAC subcollection (PII-isolated: owner manages, each employee reads only own doc)
+      match /staff/{staffId} {
+        allow get: if isValidId(boardId) &&
+          isValidId(staffId) &&
+          hasVerifiedEmail() &&
+          (isOwner() || staffId == currentStaffDocId());
+        allow list: if isBootstrappedOwner() && resource.data.boardId == boardId;
+        allow create: if isOwner() &&
+          isValidId(boardId) &&
+          isValidId(staffId) &&
+          isValidStaffMember(incoming(), boardId, staffId) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/boards/$(boardId));
+        allow update: if isOwner() &&
+          isValidId(boardId) &&
+          isValidId(staffId) &&
+          isValidStaffMember(incoming(), boardId, staffId) &&
+          incoming().boardId == existing().boardId &&
+          incoming().email == existing().email &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'role', 'active', 'updatedAt'
+          ]);
+        allow delete: if isOwner() && isValidId(boardId) && isValidId(staffId);
+      }
+    }
+  }
+}
